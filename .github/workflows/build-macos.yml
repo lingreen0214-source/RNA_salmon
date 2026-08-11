@@ -47,7 +47,7 @@ jobs:
         run: |
           curl -Ls "https://micro.mamba.pm/api/micromamba/osx-arm64/latest" -o micromamba.tar.bz2
           mkdir -p "${{ runner.temp }}/micromamba_bin"
-          tar -xjf micromamba.tar.bz2 -C "${{ runner.temp }}/micromamba_bin" bin/micromamba --strip-components=1
+          tar -xjf micromamba.tar.bz2 -C "${{ runner.temp }}/micromamba_bin" --strip-components=1 bin/micromamba
           chmod +x "${{ runner.temp }}/micromamba_bin/micromamba"
 
       - name: Build salmon env at its final /Applications path
