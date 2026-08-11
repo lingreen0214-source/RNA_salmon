@@ -1,0 +1,6 @@
+name: rnaseq_salmon_only
+channels:
+  - bioconda
+  - conda-forge
+dependencies:
+  - salmon

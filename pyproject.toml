@@ -1,0 +1,32 @@
+[project]
+name = "rnaseq-app"
+version = "0.1.0"
+description = "Drag-and-drop desktop app for RNA-seq TPM quantification and gene body coverage QC"
+requires-python = ">=3.10"
+dependencies = [
+    "PySide6>=6.6",
+    "pandas>=2.0",
+    "openpyxl>=3.1",
+    "pyarrow>=14.0",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "pyinstaller>=6.3",
+]
+
+[project.scripts]
+rnaseq-app = "rnaseq_app.main:main"
+rnaseq-app-tpm = "rnaseq_app.main_bundled:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["rnaseq_app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

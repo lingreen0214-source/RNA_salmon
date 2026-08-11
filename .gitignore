@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+*.spec.bak
+packaging/bundled_reference/
+.DS_Store
+tests/_cache/

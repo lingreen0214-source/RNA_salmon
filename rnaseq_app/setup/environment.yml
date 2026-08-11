@@ -1,0 +1,13 @@
+name: rnaseq
+channels:
+  - bioconda
+  - conda-forge
+dependencies:
+  - python=3.11
+  - salmon
+  - hisat2
+  - samtools
+  - rseqc
+  - r-base
+  - pandas
+  - openpyxl
