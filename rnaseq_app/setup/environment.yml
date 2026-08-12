@@ -5,9 +5,11 @@ channels:
 dependencies:
   - python=3.11
   - salmon
+  - fastp
   - hisat2
   - samtools
   - rseqc
+  - arcas-hla
   - r-base
   - pandas
   - openpyxl

@@ -49,6 +49,10 @@ class PipelineContext:
     work_dir: str  # intermediate outputs: salmon_index/, salmon_quant/, bam/, gene_body_coverage/
     results_dir: str  # final Excel outputs
     threads: int = 4
+    # Sanity-check floors used by steps_qc.py's WriteQCSummary to flag
+    # (not exclude) a sample — see core/steps_qc.py::compute_qc_summary.
+    qc_min_mapping_rate: float = 50.0
+    qc_min_pass_filter_rate: float = 70.0
     on_output: Callable[[str, str, str], None] = field(default=lambda step, sample, line: None)
     on_status: Callable[[str, str, str], None] = field(default=lambda step, sample, status: None)
     cancel_requested: Callable[[], bool] = field(default=lambda: False)

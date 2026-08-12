@@ -41,7 +41,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/micromamba_root/pkgs
-          key: micromamba-pkgs-${{ hashFiles('rnaseq_app/setup/environment_salmon_only.yml') }}
+          key: micromamba-pkgs-${{ hashFiles('rnaseq_app/setup/environment_bundled.yml') }}
 
       - name: Install micromamba
         run: |
@@ -58,7 +58,7 @@ jobs:
           MAMBA_ROOT_PREFIX="${{ runner.temp }}/micromamba_root" \
             "${{ runner.temp }}/micromamba_bin/micromamba" create -y \
             -p "$APP_RESOURCES/salmon_env" \
-            -f rnaseq_app/setup/environment_salmon_only.yml
+            -f rnaseq_app/setup/environment_bundled.yml
           "$APP_RESOURCES/salmon_env/bin/salmon" --version
 
       # -----------------------------------------------------------------

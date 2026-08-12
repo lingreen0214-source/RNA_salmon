@@ -1,6 +1,7 @@
-name: rnaseq_salmon_only
+name: rnaseq_bundled
 channels:
   - bioconda
   - conda-forge
 dependencies:
   - salmon
+  - fastp

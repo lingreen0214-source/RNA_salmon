@@ -36,6 +36,7 @@ VERSION_CHECKS: dict[str, list[str]] = {
     "hisat2": ["hisat2", "--version"],
     "samtools": ["samtools", "--version"],
     "RSeQC (geneBody_coverage.py)": ["geneBody_coverage.py", "--version"],
+    "arcasHLA": ["arcasHLA", "--version"],
 }
 
 OutputCallback = Callable[[str], None]

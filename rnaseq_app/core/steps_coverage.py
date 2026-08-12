@@ -33,7 +33,9 @@ MIN_TRANSCRIPT_LENGTH = 5000
 MAX_TRANSCRIPTS = 1000
 
 
-def _bam_path(ctx: PipelineContext, sample: SamplePair) -> Path:
+def bam_path(ctx: PipelineContext, sample: SamplePair) -> Path:
+    """Genome-aligned, sorted+indexed BAM path for a sample — also reused
+    by steps_hla.py as arcasHLA's extraction input."""
     return Path(ctx.work_dir) / "bam" / f"{sample.label}.sorted.bam"
 
 
@@ -157,11 +159,11 @@ class Hisat2Align(PerSampleStep):
     name = "HISAT2 alignment"
 
     def is_done(self, ctx: PipelineContext, sample: SamplePair) -> bool:
-        bam = _bam_path(ctx, sample)
+        bam = bam_path(ctx, sample)
         return bam.exists() and bam.with_suffix(bam.suffix + ".bai").exists()
 
     def run(self, ctx: PipelineContext, sample: SamplePair) -> None:
-        bam = _bam_path(ctx, sample)
+        bam = bam_path(ctx, sample)
         bam.parent.mkdir(parents=True, exist_ok=True)
         index_prefix = ctx.runner.to_native_path(str(_hisat2_index_prefix(ctx)))
         r1 = ctx.runner.to_native_path(str(sample.r1))
@@ -202,7 +204,7 @@ class GeneBodyCoverage(PerSampleStep):
         cmd = [
             "geneBody_coverage.py",
             "-r", ctx.runner.to_native_path(str(_coverage_bed_path(ctx))),
-            "-i", ctx.runner.to_native_path(str(_bam_path(ctx, sample))),
+            "-i", ctx.runner.to_native_path(str(bam_path(ctx, sample))),
             "-o", ctx.runner.to_native_path(str(out_prefix)),
             "--minimum_length", "100",
         ]

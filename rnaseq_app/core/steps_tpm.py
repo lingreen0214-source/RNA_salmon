@@ -17,6 +17,7 @@ from rnaseq_app.core.gene_aggregation import (
 )
 from rnaseq_app.core.pipeline import GLOBAL, GlobalStep, PerSampleStep, PipelineContext, StepFailedError, run_and_wait
 from rnaseq_app.core.sample_pairing import SamplePair
+from rnaseq_app.core.steps_qc import FastpQC, WriteQCSummary, trimmed_fastq_paths
 from rnaseq_app.core.tx2gene import build_tx2gene_cache, load_tx2gene
 
 
@@ -59,14 +60,15 @@ class SalmonQuant(PerSampleStep):
     def run(self, ctx: PipelineContext, sample: SamplePair) -> None:
         out_dir = _salmon_quant_dir(ctx, sample)
         out_dir.parent.mkdir(parents=True, exist_ok=True)
+        trimmed_r1, trimmed_r2 = trimmed_fastq_paths(ctx, sample)
         cmd = [
             "salmon", "quant",
             "-i", ctx.runner.to_native_path(str(_salmon_index_dir(ctx))),
             "-l", "A",
             "-p", str(ctx.threads),
             "--validateMappings", "--gcBias", "--seqBias",
-            "-1", ctx.runner.to_native_path(str(sample.r1)),
-            "-2", ctx.runner.to_native_path(str(sample.r2)),
+            "-1", ctx.runner.to_native_path(str(trimmed_r1)),
+            "-2", ctx.runner.to_native_path(str(trimmed_r2)),
             "-o", ctx.runner.to_native_path(str(out_dir)),
         ]
         run_and_wait(ctx, self.name, sample.label, cmd)
@@ -185,9 +187,11 @@ class AggregateGeneLevel(GlobalStep):
 
 def tpm_pipeline_steps() -> list[GlobalStep | PerSampleStep]:
     return [
+        FastpQC(),
         BuildSalmonIndex(),
         SalmonQuant(),
         MergeTpmExcel(),
         BuildTx2Gene(),
         AggregateGeneLevel(),
+        WriteQCSummary(),
     ]

@@ -29,6 +29,7 @@ from rnaseq_app.core import paths
 from rnaseq_app.core.bundled_resources import BundledResourceError, build_bundled_runner, ensure_bundled_reference
 from rnaseq_app.core.pipeline import PipelineContext, run_pipeline
 from rnaseq_app.core.sample_pairing import SamplePair
+from rnaseq_app.core.steps_qc import compute_qc_summary
 from rnaseq_app.core.steps_tpm import tpm_pipeline_steps
 from rnaseq_app.gui.log_console import LogConsole
 from rnaseq_app.gui.pipeline_status_widget import PipelineStatusWidget
@@ -91,6 +92,10 @@ class SimpleMainWindow(QMainWindow):
         status_and_log.addWidget(self._log_console)
         status_and_log.setSizes([200, 150])
         layout.addWidget(status_and_log)
+
+        self._qc_summary_label = QLabel("")
+        self._qc_summary_label.setWordWrap(True)
+        layout.addWidget(self._qc_summary_label)
 
         self._results_panel = ResultsPanel()
         layout.addWidget(self._results_panel)
@@ -185,8 +190,20 @@ class SimpleMainWindow(QMainWindow):
                 for sample_label, err in result.failed_samples.items():
                     self._log_console.append_plain(f"  [{sample_label}] {err}")
             self._results_panel.set_results_dir(self._output_dir)
+            self._update_qc_summary(ctx)
         finally:
             self._set_running(False)
+
+    def _update_qc_summary(self, ctx: PipelineContext) -> None:
+        qc_df = compute_qc_summary(ctx, self._samples)
+        if qc_df.empty:
+            self._qc_summary_label.setText("")
+            return
+        n_pass = int((qc_df["QC_Status"] == "Pass").sum())
+        self._qc_summary_label.setText(
+            f"QC: {n_pass}/{len(qc_df)} sample(s) passed — see the QC_Summary sheet in the Excel "
+            "output for details, and the QC_Reports folder for per-sample reports."
+        )
 
     def _on_cancel_clicked(self) -> None:
         self._cancel_flag = True

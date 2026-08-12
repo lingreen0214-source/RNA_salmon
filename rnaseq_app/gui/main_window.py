@@ -38,11 +38,15 @@ from rnaseq_app.core.local_runner import LocalRunner
 from rnaseq_app.core.pipeline import PipelineContext, run_pipeline
 from rnaseq_app.core.sample_pairing import SamplePair
 from rnaseq_app.core.steps_coverage import coverage_pipeline_steps
+from rnaseq_app.core.steps_hla import hla_pipeline_steps, load_genotypes
+from rnaseq_app.core.steps_qc import compute_qc_summary
 from rnaseq_app.core.steps_tpm import tpm_pipeline_steps
 from rnaseq_app.core.wsl_runner import WSLRunner
 from rnaseq_app.gui.gene_coverage_panel import GeneCoveragePanel
+from rnaseq_app.gui.hla_results_panel import HLAResultsPanel
 from rnaseq_app.gui.log_console import LogConsole
 from rnaseq_app.gui.pipeline_status_widget import PipelineStatusWidget
+from rnaseq_app.gui.qc_panel import QCReportPanel
 from rnaseq_app.gui.results_panel import ResultsPanel
 from rnaseq_app.gui.sample_pairing_widget import SamplePairingWidget
 from rnaseq_app.gui.setup_panel import SetupPanel
@@ -76,6 +80,8 @@ class MainWindow(QMainWindow):
         tabs.addTab(self._build_setup_tab(), "1. Setup")
         tabs.addTab(self._build_run_tab(), "2. Run Pipeline")
         tabs.addTab(self._build_gene_tab(), "3. Gene of Interest")
+        tabs.addTab(self._build_hla_tab(), "4. HLA Typing")
+        tabs.addTab(self._build_qc_tab(), "5. QC Report")
 
     # ------------------------------------------------------------------
     # Setup tab
@@ -118,6 +124,9 @@ class MainWindow(QMainWindow):
         self._run_coverage_btn = QPushButton("Run Gene Body Coverage")
         self._run_coverage_btn.clicked.connect(self._on_run_coverage_clicked)
         btn_row.addWidget(self._run_coverage_btn)
+        self._run_hla_btn = QPushButton("Run HLA Typing")
+        self._run_hla_btn.clicked.connect(self._on_run_hla_clicked)
+        btn_row.addWidget(self._run_hla_btn)
         self._cancel_btn = QPushButton("Cancel")
         self._cancel_btn.clicked.connect(self._on_cancel_clicked)
         self._cancel_btn.setEnabled(False)
@@ -150,6 +159,20 @@ class MainWindow(QMainWindow):
         return self._gene_panel
 
     # ------------------------------------------------------------------
+    # HLA typing tab
+    # ------------------------------------------------------------------
+    def _build_hla_tab(self) -> QWidget:
+        self._hla_results_panel = HLAResultsPanel()
+        return self._hla_results_panel
+
+    # ------------------------------------------------------------------
+    # QC report tab
+    # ------------------------------------------------------------------
+    def _build_qc_tab(self) -> QWidget:
+        self._qc_panel = QCReportPanel()
+        return self._qc_panel
+
+    # ------------------------------------------------------------------
     # Sample intake / config
     # ------------------------------------------------------------------
     def _on_pairs_changed(self, pairs: list[SamplePair]) -> None:
@@ -178,6 +201,8 @@ class MainWindow(QMainWindow):
             work_dir=work_dir,
             results_dir=self._output_dir,
             threads=self._threads_spin.value(),
+            qc_min_mapping_rate=self._qc_panel.min_mapping_rate(),
+            qc_min_pass_filter_rate=self._qc_panel.min_pass_filter_rate(),
             on_output=self._on_step_output,
             on_status=self._on_step_status,
             cancel_requested=lambda: self._cancel_flag,
@@ -199,12 +224,15 @@ class MainWindow(QMainWindow):
         self._current_handle = handle
 
     def _on_run_tpm_clicked(self) -> None:
-        self._run_pipeline(tpm_pipeline_steps(), "TPM quantification")
+        self._run_pipeline(tpm_pipeline_steps(), "TPM quantification", on_finished=self._update_qc_results)
 
     def _on_run_coverage_clicked(self) -> None:
         self._run_pipeline(coverage_pipeline_steps(), "Gene body coverage")
 
-    def _run_pipeline(self, steps, label: str) -> None:
+    def _on_run_hla_clicked(self) -> None:
+        self._run_pipeline(hla_pipeline_steps(), "HLA typing", on_finished=self._update_hla_results)
+
+    def _run_pipeline(self, steps, label: str, on_finished=None) -> None:
         if self._pipeline_running:
             return
         if not self._samples:
@@ -230,8 +258,20 @@ class MainWindow(QMainWindow):
                 for sample_label, err in result.failed_samples.items():
                     self._log_console.append_plain(f"  [{sample_label}] {err}")
             self._results_panel.set_results_dir(self._output_dir)
+            if on_finished is not None:
+                on_finished(ctx)
         finally:
             self._set_running(False)
+
+    def _update_hla_results(self, ctx: PipelineContext) -> None:
+        genotypes = load_genotypes(ctx, self._samples)
+        excel_path = Path(ctx.results_dir) / "HLA_Typing_results.xlsx"
+        self._hla_results_panel.set_results(genotypes, excel_path)
+
+    def _update_qc_results(self, ctx: PipelineContext) -> None:
+        qc_df = compute_qc_summary(ctx, self._samples)
+        excel_path = Path(ctx.results_dir) / "RNAseq_TPM_gene_level.xlsx"
+        self._qc_panel.set_results(qc_df, excel_path, ctx, self._samples)
 
     def _on_cancel_clicked(self) -> None:
         self._cancel_flag = True
@@ -243,4 +283,5 @@ class MainWindow(QMainWindow):
         self._pipeline_running = running
         self._run_tpm_btn.setEnabled(not running)
         self._run_coverage_btn.setEnabled(not running)
+        self._run_hla_btn.setEnabled(not running)
         self._cancel_btn.setEnabled(running)

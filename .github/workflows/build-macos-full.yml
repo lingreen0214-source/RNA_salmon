@@ -1,0 +1,62 @@
+name: Build macOS full app (Setup + TPM + Coverage + HLA Typing)
+
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch: {}
+
+env:
+  APP_NAME: RNAseqApp
+
+jobs:
+  build:
+    # Apple Silicon (arm64), Xcode Command Line Tools preinstalled
+    # (codesign/pkgbuild all available out of the box).
+    runs-on: macos-14
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install app + build deps
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      # -----------------------------------------------------------------
+      # Unlike build-macos.yml (the TPM-only "bundled" variant), this build
+      # ships no pre-baked reference data or conda env — salmon/hisat2/
+      # samtools/rseqc/arcasHLA are all installed post-install via the
+      # Setup tab's one-click micromamba install (same flow Windows/WSL2
+      # already uses). That keeps this workflow fast and avoids shipping
+      # the ~4.2GB HISAT2 genome index or IMGT/HLA reference in the .pkg.
+      # -----------------------------------------------------------------
+      - name: Build .app with PyInstaller
+        run: |
+          pyinstaller packaging/macos.spec --distpath dist/macos --workpath build/macos
+
+      - name: Codesign + verify the .app
+        run: |
+          codesign --force --deep --sign - "dist/macos/${APP_NAME}.app"
+          codesign --verify --deep --strict "dist/macos/${APP_NAME}.app"
+
+      - name: Report bundle size
+        run: du -sh "dist/macos/${APP_NAME}.app"
+
+      - name: Build .pkg installer
+        run: |
+          pkgbuild --component "dist/macos/${APP_NAME}.app" \
+            --install-location /Applications \
+            --identifier com.cellentia.rnaseqapp \
+            --version 0.2.0 \
+            "dist/macos/${APP_NAME}.pkg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-pkg
+          path: dist/macos/${{ env.APP_NAME }}.pkg
+          retention-days: 30

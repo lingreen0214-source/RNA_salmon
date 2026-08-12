@@ -64,7 +64,8 @@ class ResultsPanel(QWidget):
             return
 
         excel_files = sorted(self._results_dir.glob("*.xlsx"))
-        if not excel_files:
+        qc_reports = sorted(self._results_dir.glob("QC_Reports/*.html"))
+        if not excel_files and not qc_reports:
             self._title.setText(f"No Excel output yet in {self._results_dir}")
             return
 
@@ -77,6 +78,13 @@ class ResultsPanel(QWidget):
             save_as_btn = QPushButton("Save a copy as...")
             save_as_btn.clicked.connect(lambda checked=False, path=f: self._save_copy_as(path))
             row.addWidget(save_as_btn)
+            row.addStretch()
+            self._file_buttons_layout.addLayout(row)
+        for f in qc_reports:
+            row = QHBoxLayout()
+            open_btn = QPushButton(f"Open {f.name}")
+            open_btn.clicked.connect(lambda checked=False, path=f: self._open_file(path))
+            row.addWidget(open_btn)
             row.addStretch()
             self._file_buttons_layout.addLayout(row)
 
